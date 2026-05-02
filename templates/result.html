@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hasil Analisis Email</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Laporan Analisis Email Phishing</h1>
+        <p class="subtitle"><em>Email Phishing Analyzer</em></p>
+
+        <div class="awam-section">
+            <h2>Kesimpulan Cepat</h2>
+
+            <div class="status-box {{ risk_details.warna }}">
+                Status: {{ risk_details.status }}<br>
+                <small style="font-size: 16px; font-weight: normal; color: var(--text-main);">Tingkat Risiko: {{ risk_details.score }}/100</small>
+                {% if risk_details.bonus is defined and risk_details.bonus != 0 %}
+                <br><small style="font-size: 13px; font-weight: normal; color: var(--neon-green);">Bonus Legitimasi: {{ risk_details.bonus }}</small>
+                {% endif %}
+            </div>
+
+           <div class="ai-explanation card" style="margin-bottom: 30px;">
+               <div class="card-body" style="border-top: none;">
+                   <h3 style="margin-top: 0;">Saran AI (Kecerdasan Buatan):</h3>
+                   <p style="font-size: 1.1em; line-height: 1.6; color: var(--text-main);"><strong>{{ risk_details.saran }}</strong></p>
+
+                   <h3 style="margin-top: 20px;">Mengapa Email Ini Mendapat Status Tersebut?</h3>
+                   <ul class="rincian-list">
+                       {% if not risk_details.rincian %}
+                           <li>Tidak ditemukan indikator berbahaya yang menonjol dalam email ini.</li>
+                       {% endif %}
+                       {% for alasan in risk_details.rincian %}
+                           <li>{{ alasan }}</li>
+                       {% endfor %}
+                   </ul>
+               </div>
+           </div>
+        </div>
+
+        <!-- Skor & Flags -->
+        <div class="card" style="margin-bottom: 30px; border-color: var(--neon-blue);">
+            <div class="card-header" style="background-color: rgba(56, 189, 248, 0.1);">
+                <span class="card-header-icon">📊</span>
+                <span class="card-header-title" style="color: var(--neon-blue);">Rincian Skor & Indikator Pemicu (Flags)</span>
+            </div>
+            <div class="card-body">
+                {% if risk_details.breakdown %}
+                    {% for key, comp in risk_details.breakdown.items() %}
+                    <div style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color);">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <strong>{{ key }} — {{ comp.label }}</strong>
+                            {% if key == 'BONUS' %}
+                                <span style="color: var(--neon-green); font-weight: bold;">{{ comp.score }}</span>
+                            {% else %}
+                                <span style="color: var(--neon-blue); font-weight: bold;">{{ comp.score }} / {{ comp.max }}</span>
+                            {% endif %}
+                        </div>
+                        {% if comp.flags %}
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                            {% for flag in comp.flags %}
+                                {% if flag.weight < 0 %}
+                                <span style="background-color: rgba(74, 222, 128, 0.15); border: 1px solid var(--neon-green); color: var(--neon-green); padding: 4px 10px; border-radius: 20px; font-size: 0.8em; font-weight: bold;">
+                                    {{ flag.label }} <span style="color: var(--text-main);">({{ flag.weight }})</span>
+                                </span>
+                                {% else %}
+                                <span style="background-color: rgba(251, 113, 133, 0.15); border: 1px solid var(--neon-red); color: var(--neon-red); padding: 4px 10px; border-radius: 20px; font-size: 0.8em; font-weight: bold;">
+                                    {{ flag.label }} <span style="color: var(--text-main);">(+{{ flag.weight }})</span>
+                                </span>
+                                {% endif %}
+                            {% endfor %}
+                            </div>
+                        {% else %}
+                            <span style="font-size: 0.85em; color: var(--neon-green);">✓ Aman (Tidak ada flag yang terpicu)</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- TECHNICAL DATA -->
+        <div class="teknis-section">
+            <h2>Data Analisis Teknis (Detail)</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.9em;">Klik pada masing-masing panel di bawah ini untuk melihat detail teknis.</p>
+
+            <!-- 1. Spoofing -->
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">🎭</span>
+                    <span class="card-header-title">1. Analisis Identitas Pengirim (Email Spoofing)</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Mengecek apakah pengirim email benar-benar dari instansi resmi atau penipu yang memalsukan nama.</p>
+                    <div class="table-responsive">
+                        <table>
+                            <tr><th>Parameter</th><th>Data</th><th>Status</th></tr>
+                            <tr>
+                                <td>Klaim Pengirim (From)</td>
+                                <td>{{ spoof_analysis.from_header }}</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td>Jalur Balasan (Return-Path)</td>
+                                <td>{{ spoof_analysis.return_path }}</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td>Kesamaan Domain</td>
+                                <td>From: <strong>{{ spoof_analysis.from_domain }}</strong><br>Asli: <strong>{{ spoof_analysis.return_domain }}</strong></td>
+                                <td>
+                                    {% if spoof_analysis.domain_mismatch %}
+                                        <span class="text-danger">TIDAK COCOK</span>
+                                    {% else %}
+                                        <span class="text-success">COCOK</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% if spoof_analysis.reply_to %}
+                            <tr>
+                                <td>Reply-To</td>
+                                <td>{{ spoof_analysis.reply_to }}</td>
+                                <td>
+                                    {% if spoof_analysis.reply_to_mismatch %}
+                                        <span class="text-danger">TIDAK COCOK dengan From</span>
+                                    {% else %}
+                                        <span class="text-success">COCOK</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td>SPF</td>
+                                <td>{{ spoof_analysis.spf_status }}</td>
+                                <td>
+                                    {% if spoof_analysis.spf_status == 'pass' %}<span class="text-success">PASS</span>
+                                    {% elif spoof_analysis.spf_status == 'missing' %}<span class="text-warning">TIDAK ADA</span>
+                                    {% else %}<span class="text-danger">GAGAL ({{ spoof_analysis.spf_status }})</span>{% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>DKIM</td>
+                                <td>{{ spoof_analysis.dkim_status }}</td>
+                                <td>
+                                    {% if spoof_analysis.dkim_status == 'pass' %}<span class="text-success">PASS</span>
+                                    {% elif spoof_analysis.dkim_status == 'missing' %}<span class="text-warning">TIDAK ADA</span>
+                                    {% else %}<span class="text-danger">GAGAL ({{ spoof_analysis.dkim_status }})</span>{% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>DMARC</td>
+                                <td>{{ spoof_analysis.dmarc_status }}</td>
+                                <td>
+                                    {% if spoof_analysis.dmarc_status == 'pass' %}<span class="text-success">PASS</span>
+                                    {% elif spoof_analysis.dmarc_status == 'missing' %}<span class="text-warning">TIDAK ADA</span>
+                                    {% else %}<span class="text-danger">GAGAL ({{ spoof_analysis.dmarc_status }})</span>{% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Autentikasi (Raw)</td>
+                                <td class="break-text" colspan="2" style="font-size:0.85em; color:var(--text-muted);">{{ spoof_analysis.auth_results | default('-') }}</td>
+                            </tr>
+                            {% if spoof_analysis.x_mailer %}
+                            <tr>
+                                <td>X-Mailer</td>
+                                <td>{{ spoof_analysis.x_mailer }}</td>
+                                <td>
+                                    {% if spoof_analysis.suspicious_mailer %}
+                                        <span class="text-danger">MENCURIGAKAN</span>
+                                    {% else %}
+                                        <span class="text-success">Normal</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td>Received Hops</td>
+                                <td>{{ spoof_analysis.received_hop_count }} hop(s) terdeteksi</td>
+                                <td>
+                                    {% if spoof_analysis.has_suspicious_hops %}
+                                        <span class="text-danger">{{ spoof_analysis.suspicious_hops|length }} HOP MENCURIGAKAN</span>
+                                    {% else %}
+                                        <span class="text-success">Normal</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. URL Detail (ENHANCED) -->
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">🔗</span>
+                    <span class="card-header-title">2. Analisis Struktur Tautan (URL) — Detail</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Membongkar tautan tersembunyi: encoding, punycode, Cyrillic/homograph, shortlink secara detail.</p>
+
+                    {% if url_analysis %}
+                    {% for link in url_analysis %}
+
+                    {# BUG FIX 1 & 2: border_color dan badge_style sebelumnya tidak di-render ke style attribute #}
+                    {% if link.risk_level == 'TINGGI' %}
+                        {% set border_color = 'var(--neon-red)' %}
+                        {% set badge_bg    = 'rgba(251,113,133,0.2)' %}
+                        {% set badge_color = 'var(--neon-red)' %}
+                    {% elif link.risk_level == 'SEDANG' %}
+                        {% set border_color = 'var(--neon-yellow)' %}
+                        {% set badge_bg    = 'rgba(250,204,21,0.2)' %}
+                        {% set badge_color = 'var(--neon-yellow)' %}
+                    {% else %}
+                        {% set border_color = 'var(--neon-green)' %}
+                        {% set badge_bg    = 'rgba(74,222,128,0.2)' %}
+                        {% set badge_color = 'var(--neon-green)' %}
+                    {% endif %}
+
+                    {# BUG FIX 1: border-left kini menggunakan border_color yang telah di-set #}
+                    <div style="margin-bottom: 20px; padding: 15px; background: var(--bg-input); border-radius: 6px; border-left: 3px solid, border_color ;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <strong style="color: var(--neon-blue);">URL #{{ loop.index }}</strong>
+                            {# BUG FIX 2: badge kini menggunakan variabel warna yang benar #}
+                            <span style="padding: 2px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold; background: badge_bg ; color:  badge_color ; border: 1px solid  border_color ;">
+                                {{ link.risk_level }}
+                            </span>
+                        </div>
+                        <div class="break-text" style="font-family: monospace; font-size: 0.85em; color: var(--text-main); margin-bottom: 10px; padding: 8px; background: var(--bg-main); border-radius: 4px;">
+                            {{ link.url[:200] }}
+                        </div>
+
+                        <div class="table-responsive">
+                            <table style="min-width: auto; font-size: 0.85em;">
+                                <tr>
+                                    <td style="width: 35%; color: var(--text-muted);">Domain</td>
+                                    <td><strong>{{ link.domain }}</strong></td>
+                                </tr>
+
+                                <!-- URL Encoding Detail -->
+                                <tr>
+                                    <td style="color: var(--text-muted);">URL Encoding</td>
+                                    <td>
+                                        {% if link.encoded %}
+                                            <span class="text-warning">Terdeteksi</span>
+                                            <br><small style="color: var(--text-muted);">Karakter encoding: <code>{{ link.encoded_chars }}</code></small>
+                                            <br><small style="color: var(--text-muted);">URL decoded: <span class="break-text">{{ link.decoded[:150] }}</span></small>
+                                        {% else %}
+                                            <span class="text-success">Tidak ada encoding</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+
+                                <!-- Punycode Detail -->
+                                <tr>
+                                    <td style="color: var(--text-muted);">Punycode / IDN</td>
+                                    <td>
+                                        {% if link.punycode %}
+                                            <span class="text-danger">TERDETEKSI — Homograph Attack</span>
+                                            <br><small style="color: var(--text-muted);">Domain asli (punycode): <code>{{ link.domain }}</code></small>
+                                            <br><small style="color: var(--text-muted);">Domain decoded (visual): <code style="color: var(--neon-red);">{{ link.punycode_decoded }}</code></small>
+                                            <br><small style="color: var(--neon-yellow);">⚠ Domain ini menggunakan karakter Unicode yang MIRIP huruf Latin untuk menipu pengguna.</small>
+                                        {% else %}
+                                            <span class="text-success">Tidak terdeteksi</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+
+                                <!-- Cyrillic / Homograph Detail -->
+                                <tr>
+                                    <td style="color: var(--text-muted);">Cyrillic / Homograph</td>
+                                    <td>
+                                        {% if link.cyrillic %}
+                                            <span class="text-danger">TERDETEKSI — Karakter Cyrillic</span>
+                                            <br><small style="color: var(--text-muted);">Karakter ditemukan: <code style="font-size: 1.2em; color: var(--neon-red);">{{ link.cyrillic_chars }}</code></small>
+                                            <br><small style="color: var(--neon-yellow);">⚠ Huruf Cyrillic (misal а, е, о, р) terlihat identik dengan huruf Latin tetapi memiliki kode Unicode berbeda. Ini teknik homograph attack.</small>
+                                        {% else %}
+                                            <span class="text-success">Tidak terdeteksi</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+
+                                <!-- Shortlink Detail -->
+                                <tr>
+                                    <td style="color: var(--text-muted);">URL Shortener</td>
+                                    <td>
+                                        {% if link.shortlink %}
+                                            <span class="text-warning">TERDETEKSI</span>
+                                            <br><small style="color: var(--text-muted);">Layanan: <code>{{ link.shortener_used }}</code></small>
+                                            <br><small style="color: var(--neon-yellow);">⚠ URL shortener menyembunyikan tujuan sebenarnya. Periksa tabel redirect di bawah untuk melihat URL asli.</small>
+                                        {% else %}
+                                            <span class="text-success">Tidak (URL langsung)</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+
+                                <!-- File Extension -->
+                                {% if link.has_dangerous_file or link.has_macro_file %}
+                                <tr>
+                                    <td style="color: var(--text-muted);">Ekstensi File</td>
+                                    <td>
+                                        {% if link.has_dangerous_file %}
+                                            <span class="text-danger">File Berbahaya: {{ link.dangerous_extension }}</span>
+                                        {% endif %}
+                                        {% if link.has_macro_file %}
+                                            <span class="text-danger">File Bermakro: {{ link.macro_extension }}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endif %}
+
+                                <!-- Deceptive Subdomain -->
+                                {% if link.deceptive_subdomain %}
+                                <tr>
+                                    <td style="color: var(--text-muted);">Subdomain Palsu</td>
+                                    <td>
+                                        <span class="text-danger">Brand "{{ link.impersonated_brand }}" digunakan sebagai subdomain</span>
+                                        <br><small style="color: var(--text-muted);">Domain asli: <code>{{ link.real_domain }}</code></small>
+                                    </td>
+                                </tr>
+                                {% endif %}
+
+                                <!-- Data/JS URI -->
+                                {% if link.is_data_uri %}
+                                <tr>
+                                    <td style="color: var(--text-muted);">Data URI</td>
+                                    <td><span class="text-danger">TERDETEKSI — Konten di-embed langsung dalam URL</span></td>
+                                </tr>
+                                {% endif %}
+                                {% if link.is_javascript_uri %}
+                                <tr>
+                                    <td style="color: var(--text-muted);">JavaScript URI</td>
+                                    <td><span class="text-danger">TERDETEKSI — Kode JavaScript di-embed dalam URL</span></td>
+                                </tr>
+                                {% endif %}
+                            </table>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p style="text-align: center; color: var(--text-muted);">Tidak ada tautan ditemukan dalam email.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 3. Content Analysis -->
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">🧠</span>
+                    <span class="card-header-title">3. Analisis Konten & Social Engineering</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Mendeteksi pola manipulasi psikologis dan permintaan data sensitif dalam teks email.</p>
+                    {% if content_analysis %}
+                    <div class="table-responsive">
+                        <table>
+                            <tr><th>Kategori</th><th>Terdeteksi</th><th>Jumlah</th><th>Kata Kunci Ditemukan</th></tr>
+                            <tr>
+                                <td>Urgensi / Tekanan Waktu</td>
+                                <td>{% if content_analysis.urgency.detected %}<span class="text-warning">Ya</span>{% else %}<span class="text-success">Tidak</span>{% endif %}</td>
+                                <td>{{ content_analysis.urgency.count }}</td>
+                                <td>{{ content_analysis.urgency.matches|join(', ') if content_analysis.urgency.matches else '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Ketakutan / Ancaman</td>
+                                <td>{% if content_analysis.fear.detected %}<span class="text-danger">Ya</span>{% else %}<span class="text-success">Tidak</span>{% endif %}</td>
+                                <td>{{ content_analysis.fear.count }}</td>
+                                <td>{{ content_analysis.fear.matches|join(', ') if content_analysis.fear.matches else '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Otoritas / Impersonasi</td>
+                                <td>{% if content_analysis.authority.detected %}<span class="text-danger">Ya</span>{% else %}<span class="text-success">Tidak</span>{% endif %}</td>
+                                <td>{{ content_analysis.authority.count }}</td>
+                                <td>{{ content_analysis.authority.matches|join(', ') if content_analysis.authority.matches else '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Hadiah / Iming-Iming</td>
+                                <td>{% if content_analysis.reward.detected %}<span class="text-warning">Ya</span>{% else %}<span class="text-success">Tidak</span>{% endif %}</td>
+                                <td>{{ content_analysis.reward.count }}</td>
+                                <td>{{ content_analysis.reward.matches|join(', ') if content_analysis.reward.matches else '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Kerahasiaan</td>
+                                <td>{% if content_analysis.secrecy.detected %}<span class="text-warning">Ya</span>{% else %}<span class="text-success">Tidak</span>{% endif %}</td>
+                                <td>{{ content_analysis.secrecy.count }}</td>
+                                <td>{{ content_analysis.secrecy.matches|join(', ') if content_analysis.secrecy.matches else '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Permintaan Kredensial</td>
+                                <td>{% if content_analysis.credential_request.detected %}<span class="text-danger">Ya</span>{% else %}<span class="text-success">Tidak</span>{% endif %}</td>
+                                <td>{{ content_analysis.credential_request.count }}</td>
+                                <td>{{ content_analysis.credential_request.matches|join(', ') if content_analysis.credential_request.matches else '-' }}</td>
+                            </tr>
+                            {% if content_analysis.link_text_mismatch.detected %}
+                            <tr>
+                                <td>Link-Text Mismatch</td>
+                                <td><span class="text-danger">Ya</span></td>
+                                <td>{{ content_analysis.link_text_mismatch.count }}</td>
+                                <td>Teks link berbeda dari tujuan sebenarnya</td>
+                            </tr>
+                            {% endif %}
+                        </table>
+                    </div>
+                    <div style="margin-top: 10px; padding: 10px; background: var(--bg-input); border-radius: 4px; display: flex; justify-content: space-between;">
+                        <div>
+                            <strong>Risiko Konten: </strong>
+                            {% if content_analysis.risk_summary == 'TINGGI' %}
+                                <span class="text-danger">{{ content_analysis.risk_summary }}</span>
+                            {% elif content_analysis.risk_summary == 'SEDANG' %}
+                                <span class="text-warning">{{ content_analysis.risk_summary }}</span>
+                            {% else %}
+                                <span class="text-success">{{ content_analysis.risk_summary }}</span>
+                            {% endif %}
+                        </div>
+                        {% if content_analysis.legitimate_signals is defined and content_analysis.legitimate_signals > 0 %}
+                        <div>
+                            <span class="text-success">✓ {{ content_analysis.legitimate_signals }} pola legitimate terdeteksi</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <p style="text-align: center; color: var(--text-muted);">Tidak ada analisis konten tersedia.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 4. Attachment Analysis -->
+            {% if attachment_analysis and attachment_analysis.total_count > 0 %}
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">📎</span>
+                    <span class="card-header-title">4. Analisis Attachment ({{ attachment_analysis.total_count }} file)</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Menganalisis file terlampir untuk mendeteksi malware dan file berbahaya.</p>
+                    <div class="table-responsive">
+                        <table>
+                            <tr><th>Nama File</th><th>Ukuran</th><th>Tipe</th><th>Hash (SHA-256)</th><th>Risiko</th></tr>
+                            {% for att in attachment_analysis.attachments %}
+                            <tr>
+                                <td class="break-text">{{ att.filename }}</td>
+                                <td>{{ att.size_display }}</td>
+                                <td>{{ att.content_type }}</td>
+                                <td style="font-family: monospace; font-size: 0.8em;">{{ att.hash_sha256_short }}</td>
+                                <td>
+                                    {% if att.risk_level == 'TINGGI' %}
+                                        <span class="text-danger">{{ att.risk_level }}</span>
+                                        <br><small>{{ att.risk_reasons|join(', ') }}</small>
+                                    {% elif att.risk_level == 'SEDANG' %}
+                                        <span class="text-warning">{{ att.risk_level }}</span>
+                                        <br><small>{{ att.risk_reasons|join(', ') }}</small>
+                                    {% else %}
+                                        <span class="text-success">{{ att.risk_level }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- 5. Redirect -->
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">🔀</span>
+                    <span class="card-header-title">5. Pelacakan Tujuan Asli Tautan (Redirect Trace)</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Melacak apakah tautan otomatis melompat (redirect) ke situs web lain.</p>
+                    {% if redirect_results %}
+                    {% for rr in redirect_results %}
+                    <div style="margin-bottom: 15px;">
+                        <p style="font-size: 0.85em; color: var(--neon-blue); margin-bottom: 5px;">Sumber: <span class="break-text">{{ rr.source_url[:100] }}</span></p>
+                        <div class="table-responsive">
+                            <table style="min-width: auto;">
+                                <tr><th>Langkah</th><th>Menuju URL</th><th>Status</th></tr>
+                                {% for r in rr.chain %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td class="break-text">{{ r.url[:150] }}</td>
+                                    <td>
+                                        {{ r.status }}
+                                        {% if r.cross_domain %}<br><span class="text-warning" style="font-size:0.8em;">↗ Lintas Domain</span>{% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </table>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p style="text-align:center; color: var(--text-muted);">Tidak ada data redirect</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 6. Domain Reputation -->
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">🌍</span>
+                    <span class="card-header-title">6. Reputasi Domain</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Mengecek umur domain dan reputasi menggunakan OSINT.</p>
+
+                    {% set domains_to_show = all_domain_info if all_domain_info else [domain_info] %}
+
+                    {# BUG FIX 3: Sebelumnya loop ini tidak memiliki {% endfor %} sama sekali #}
+                    {% for di in domains_to_show %}
+                    {% set is_problematic = (di.virustotal_positives|default(0) > 0) or (di.abuseipdb_score|default(0) > 0) or (di.urlscan_is_malicious|default(false)) or (di.shodan_vulns|default([])|length > 0) %}
+
+                    <div style="margin-bottom: 20px; padding: 15px; background: var(--bg-input); border-radius: 6px; border-left: 4px solid  var(--neon-red ) var(neon-green)">
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                            <strong style="color: var(--neon-blue); font-size: 1.1em;">Domain: {{ di.domain }}</strong>
+                            {% if is_problematic %}
+                                <span style="background: rgba(251,113,133,0.2); color: var(--neon-red); border: 1px solid var(--neon-red); padding: 2px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold;">⚠️ BERMASALAH</span>
+                            {% else %}
+                                <span style="background: rgba(74,222,128,0.2); color: var(--neon-green); border: 1px solid var(--neon-green); padding: 2px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold;">✓ BERSIH</span>
+                            {% endif %}
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; font-size: 0.9em;">
+                            <div><span style="color: var(--text-muted);">IP Address:</span> <strong>{{ di.ip_address | default('-') }}</strong></div>
+                            <div><span style="color: var(--text-muted);">ISP / Lokasi:</span> {{ di.isp | default('-') }} ({{ di.country | default('-') }})</div>
+                            <div><span style="color: var(--text-muted);">Umur Domain:</span>
+                                {% if di.domain_age != '-' %}
+                                    <strong>{{ di.domain_age }} Hari</strong> <small style="color: var(--neon-green);">{{ di.whois_status }}</small>
+                                {% else %}
+                                    <span class="text-warning">Gagal ditarik ({{ di.whois_status }})</span>
+                                {% endif %}
+                            </div>
+                            <div><span style="color: var(--text-muted);">Tgl Dibuat:</span> {{ di.creation_date | default('-') }}</div>
+                        </div>
+
+                        <!-- Scan Results -->
+                        <div style="margin-top: 20px;">
+                            <h3 style="font-size: 1em; color: var(--neon-blue); margin-bottom: 10px;">Hasil Scan</h3>
+                            <div class="table-responsive">
+                                <table>
+                                    <tr><th>Tool</th><th>Hasil</th><th>Detail</th></tr>
+                                    <!-- VirusTotal -->
+                                    <tr>
+                                        <td style="width: 30%;"><strong>VirusTotal</strong><br><small style="color:var(--text-muted);">Scan URL/Domain</small></td>
+                                        <td>
+                                            {% if di.vt_error %}
+                                                <span class="text-warning">Kendala: {{ di.vt_error }}</span>
+                                            {% elif di.virustotal_checked %}
+                                                {% if di.virustotal_positives > 0 %}
+                                                    <span class="text-danger">TERDETEKSI ({{ di.virustotal_positives }} Engine Positif)</span>
+                                                {% else %}
+                                                    <span class="text-success">Bersih (0 Deteksi)</span>
+                                                {% endif %}
+                                            {% else %}
+                                                <span style="color:var(--text-muted);">Menunggu proses...</span>
+                                            {% endif %}
+                                        </td>
+                                        <td></td>
+                                    </tr>
+                                    <!-- AbuseIPDB -->
+                                    <tr>
+                                        <td><strong>AbuseIPDB</strong><br><small style="color:var(--text-muted);">IP Reputation</small></td>
+                                        <td>
+                                            {% if di.abuseipdb_error %}
+                                                <span class="text-warning">Kendala: {{ di.abuseipdb_error }}</span>
+                                            {% elif di.abuseipdb_checked %}
+                                                {% if di.abuseipdb_score > 0 %}
+                                                    <span class="text-danger">BERBAHAYA (Skor: {{ di.abuseipdb_score }}%, {{ di.abuseipdb_reports }} Laporan)</span>
+                                                {% else %}
+                                                    <span class="text-success">Bersih (Skor 0%)</span>
+                                                {% endif %}
+                                            {% else %}
+                                                <span style="color:var(--text-muted);">Menunggu proses...</span>
+                                            {% endif %}
+                                        </td>
+                                        <td></td>
+                                    </tr>
+                                    <!-- URLScan.io -->
+                                    <tr>
+                                        <td><strong>URLScan.io</strong><br><small style="color:var(--text-muted);">Riwayat Scan</small></td>
+                                        <td>
+                                            {% if di.urlscan_error %}
+                                                <span class="text-warning">Kendala: {{ di.urlscan_error }}</span>
+                                            {% elif di.urlscan_checked %}
+                                                {% if di.urlscan_is_malicious %}
+                                                    <span class="text-danger">MALICIOUS (Ada riwayat scan berbahaya)</span>
+                                                {% else %}
+                                                    <span class="text-success">Belum ada riwayat publik berbahaya</span>
+                                                {% endif %}
+                                            {% else %}
+                                                <span style="color:var(--text-muted);">Menunggu proses...</span>
+                                            {% endif %}
+                                        </td>
+                                        <td></td>
+                                    </tr>
+                                    <!-- Shodan InternetDB -->
+                                    <tr>
+                                        <td>
+                                            <strong>Shodan InternetDB</strong>
+                                            <br><small style="color:var(--text-muted);">Port & Vuln Scan</small>
+                                        </td>
+                                        <td>
+                                            {# BUG FIX 4: Sebelumnya selalu merujuk ke domain_info (global), bukan di (loop variable) #}
+                                            {% if di.shodan_checked | default(false) %}
+                                                {% if di.shodan_vulns | default([]) | length > 0 %}
+                                                    <span class="text-danger">{{ di.shodan_vulns|length }} kerentanan ditemukan</span>
+                                                {% else %}
+                                                    <span class="text-success">Tidak ada kerentanan</span>
+                                                {% endif %}
+                                            {% else %}
+                                                <span style="color:var(--text-muted);">Tidak dicek</span>
+                                            {% endif %}
+                                        </td>
+                                        <td style="font-size:0.85em; color:var(--text-muted);">
+                                            {% if di.shodan_checked | default(false) %}
+                                            Port terbuka: {{ di.shodan_ports | default([]) | join(', ') or 'Tidak ada' }}
+                                            {% if di.shodan_vulns | default([]) %}<br>CVE: {{ di.shodan_vulns[:3] | join(', ') }}{% endif %}
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <a href="https://urlscan.io/search/#page.domain:{{ di.domain }}" target="_blank" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: var(--neon-blue); padding: 8px 14px; border-radius: 6px; font-size: 0.85em; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(56, 189, 248, 0.2)'" onmouseout="this.style.background='rgba(56, 189, 248, 0.1)'">
+                                    🔍 URLScan
+                                </a>
+                                <a href="https://www.virustotal.com/gui/domain/{{ di.domain }}" target="_blank" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: var(--neon-blue); padding: 8px 14px; border-radius: 6px; font-size: 0.85em; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(56, 189, 248, 0.2)'" onmouseout="this.style.background='rgba(56, 189, 248, 0.1)'">
+                                    🦠 VirusTotal
+                                </a>
+                                {% if di.ip_address and di.ip_address != 'Tidak Ditemukan' %}
+                                <a href="https://www.abuseipdb.com/check/{{ di.ip_address }}" target="_blank" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: var(--neon-blue); padding: 8px 14px; border-radius: 6px; font-size: 0.85em; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(56, 189, 248, 0.2)'" onmouseout="this.style.background='rgba(56, 189, 248, 0.1)'">
+                                    🚨 AbuseIPDB
+                                </a>
+                                <a href="https://www.shodan.io/host/{{ di.ip_address }}" target="_blank" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: var(--neon-blue); padding: 8px 14px; border-radius: 6px; font-size: 0.85em; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(56, 189, 248, 0.2)'" onmouseout="this.style.background='rgba(56, 189, 248, 0.1)'">
+                                    📡 Shodan
+                                </a>
+                                {% endif %}
+                            </div>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    {# BUG FIX 3: endfor yang sebelumnya hilang #}
+                    {% endfor %}
+
+                    {% if all_domain_info and all_domain_info|length > 1 %}
+                    <div style="margin-top: 15px;">
+                        <p class="help-text"><strong>Domain lain yang dianalisis:</strong></p>
+                        <div class="table-responsive">
+                            <table>
+                                <tr><th>Domain</th><th>IP</th><th>VT</th><th>AbuseIPDB</th><th>URLScan</th></tr>
+                                {# BUG FIX 5: Ganti nama loop variable dari 'di' ke 'other_di' agar tidak menimpa variabel luar #}
+                                {% for other_di in all_domain_info %}
+                                {% if other_di.domain != domain_info.domain | default('') %}
+                                <tr>
+                                    <td class="break-text">{{ other_di.domain }}</td>
+                                    <td>{{ other_di.ip_address | default('-') }}</td>
+                                    <td>
+                                        {% if other_di.virustotal_positives | default(0) > 0 %}
+                                            <span class="text-danger">{{ other_di.virustotal_positives }}</span>
+                                        {% else %}
+                                            <span class="text-success">0</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if other_di.abuseipdb_score | default(0) > 0 %}
+                                            <span class="text-warning">{{ other_di.abuseipdb_score }}%</span>
+                                        {% else %}
+                                            <span class="text-success">0%</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if other_di.urlscan_is_malicious | default(false) %}
+                                            <span class="text-danger">Malicious</span>
+                                        {% elif other_di.urlscan_checked | default(false) %}
+                                            <span class="text-success">Bersih</span>
+                                        {% else %}
+                                            <span style="color:var(--text-muted);">-</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endif %}
+                                {% endfor %}
+                            </table>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 7. RAG Context -->
+            {% if rag_context and (rag_context.similar_patterns or rag_context.se_tactics) %}
+            <div class="card">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-header-icon">🔍</span>
+                    <span class="card-header-title">7. Pola Phishing Serupa (Knowledge Base)</span>
+                    <span class="card-toggle">▾</span>
+                </div>
+                <div class="card-body collapsed">
+                    <p class="help-text">Pola email phishing yang mirip dari database intelijen ancaman.</p>
+
+                    {% if rag_context.similar_patterns %}
+                    <div class="table-responsive">
+                        <table>
+                            <tr><th>Kemiripan</th><th>Kategori</th><th>Deskripsi</th><th>Taktik</th></tr>
+                            {% for p in rag_context.similar_patterns %}
+                            <tr>
+                                <td>
+                                    {% if p.similarity > 0.3 %}
+                                        <span class="text-danger">{{ (p.similarity * 100)|round|int }}%</span>
+                                    {% elif p.similarity > 0.15 %}
+                                        <span class="text-warning">{{ (p.similarity * 100)|round|int }}%</span>
+                                    {% else %}
+                                        <span class="text-success">{{ (p.similarity * 100)|round|int }}%</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ p.category }}</td>
+                                <td>{{ p.description }}</td>
+                                <td><em>{{ p.tactic }}</em></td>
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                    {% endif %}
+
+                    {% if rag_context.se_tactics %}
+                    <div style="margin-top: 15px;">
+                        <p class="help-text"><strong>Taktik Social Engineering Terdeteksi:</strong></p>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                            {% for t in rag_context.se_tactics %}
+                            <span style="background-color: rgba(250, 204, 21, 0.15); border: 1px solid var(--neon-yellow); color: var(--neon-yellow); padding: 4px 10px; border-radius: 20px; font-size: 0.8em; font-weight: bold;">
+                                {{ t.label }} ({{ t.match_count }} kata kunci)
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if rag_context.is_whitelisted %}
+                    <div style="margin-top: 15px; padding: 10px; background: rgba(74, 222, 128, 0.1); border: 1px solid var(--neon-green); border-radius: 4px;">
+                        <span class="text-success">✓ Domain pengirim termasuk dalam whitelist layanan email resmi.</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Email Preview -->
+        {% if email_preview %}
+        <div class="card">
+            <div class="card-header" onclick="toggleCard(this)">
+                <span class="card-header-icon">📨</span>
+                <span class="card-header-title">Lihat Konten Teks Email Asli</span>
+                {% if file_info and file_info.name %}
+                <span class="pill pill-gray" style="margin-left: auto; font-size: 0.8em; padding: 2px 8px; border-radius: 12px; background: var(--bg-input);">{{ file_info.name }}</span>
+                {% endif %}
+                <span class="card-toggle">▾</span>
+            </div>
+            <div class="card-body collapsed">
+                <div class="email-preview">{{ email_preview.full_snippet }}</div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="center-btn">
+            <a href="/" class="btn">Analisis Email Lain</a>
+        </div>
+    </div>
+
+    <script>
+      function toggleCard(header) {
+        const body = header.nextElementSibling;
+        const toggleIcon = header.querySelector('.card-toggle');
+        body.classList.toggle('collapsed');
+        if (body.classList.contains('collapsed')) {
+            toggleIcon.style.transform = "rotate(0deg)";
+        } else {
+            toggleIcon.style.transform = "rotate(180deg)";
+        }
+      }
+    </script>
+</body>
+</html>

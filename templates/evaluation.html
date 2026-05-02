@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evaluasi Confusion Matrix</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Evaluasi Confusion Matrix</h1>
+        <p class="subtitle"><em>Pengujian Akurasi Sistem Deteksi Phishing</em></p>
+
+        <!-- Metrik Utama -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 30px;">
+            <div style="background: var(--bg-input); border: 1px solid var(--neon-green); border-radius: 8px; padding: 20px; text-align: center;">
+                <div style="font-size: 2em; font-weight: bold; color: var(--neon-green);">{{ report.accuracy_pct }}</div>
+                <div style="color: var(--text-muted); font-size: 0.85em; margin-top: 5px;">Accuracy</div>
+            </div>
+            <div style="background: var(--bg-input); border: 1px solid var(--neon-blue); border-radius: 8px; padding: 20px; text-align: center;">
+                <div style="font-size: 2em; font-weight: bold; color: var(--neon-blue);">{{ report.precision_pct }}</div>
+                <div style="color: var(--text-muted); font-size: 0.85em; margin-top: 5px;">Precision</div>
+            </div>
+            <div style="background: var(--bg-input); border: 1px solid var(--neon-yellow); border-radius: 8px; padding: 20px; text-align: center;">
+                <div style="font-size: 2em; font-weight: bold; color: var(--neon-yellow);">{{ report.recall_pct }}</div>
+                <div style="color: var(--text-muted); font-size: 0.85em; margin-top: 5px;">Recall</div>
+            </div>
+            <div style="background: var(--bg-input); border: 1px solid var(--neon-red); border-radius: 8px; padding: 20px; text-align: center;">
+                <div style="font-size: 2em; font-weight: bold; color: var(--neon-red);">{{ report.f1_score_pct }}</div>
+                <div style="color: var(--text-muted); font-size: 0.85em; margin-top: 5px;">F1-Score</div>
+            </div>
+        </div>
+
+        <!-- Confusion Matrix Visual -->
+        <div class="card" style="margin-bottom: 30px;">
+            <div class="card-header" style="cursor: default; background-color: rgba(56, 189, 248, 0.1);">
+                <span class="card-header-icon">📊</span>
+                <span class="card-header-title" style="color: var(--neon-blue);">Confusion Matrix</span>
+            </div>
+            <div class="card-body">
+                <div style="max-width: 500px; margin: 0 auto;">
+                    <table style="min-width: auto;">
+                        <tr>
+                            <th style="background: transparent;"></th>
+                            <th style="background: transparent;"></th>
+                            <th colspan="2" style="text-align: center; color: var(--neon-blue);">Predicted</th>
+                        </tr>
+                        <tr>
+                            <th style="background: transparent;"></th>
+                            <th style="background: transparent;"></th>
+                            <th style="text-align: center;">PHISHING</th>
+                            <th style="text-align: center;">LEGITIMATE</th>
+                        </tr>
+                        <tr>
+                            <th rowspan="2" style="writing-mode: vertical-rl; text-align: center; color: var(--neon-blue); background: transparent;">Actual</th>
+                            <th>PHISHING</th>
+                            <td style="text-align: center; background: rgba(74, 222, 128, 0.2); font-size: 1.5em; font-weight: bold; color: var(--neon-green);">
+                                {{ report.confusion_matrix.TP }}<br><small style="font-size: 0.5em; color: var(--text-muted);">TP</small>
+                            </td>
+                            <td style="text-align: center; background: rgba(251, 113, 133, 0.2); font-size: 1.5em; font-weight: bold; color: var(--neon-red);">
+                                {{ report.confusion_matrix.FN }}<br><small style="font-size: 0.5em; color: var(--text-muted);">FN</small>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>LEGITIMATE</th>
+                            <td style="text-align: center; background: rgba(251, 113, 133, 0.2); font-size: 1.5em; font-weight: bold; color: var(--neon-red);">
+                                {{ report.confusion_matrix.FP }}<br><small style="font-size: 0.5em; color: var(--text-muted);">FP</small>
+                            </td>
+                            <td style="text-align: center; background: rgba(74, 222, 128, 0.2); font-size: 1.5em; font-weight: bold; color: var(--neon-green);">
+                                {{ report.confusion_matrix.TN }}<br><small style="font-size: 0.5em; color: var(--text-muted);">TN</small>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; background: var(--bg-input); border-radius: 6px;">
+                    <p style="color: var(--text-muted); font-size: 0.85em; margin-bottom: 10px;"><strong>Rumus Evaluasi:</strong></p>
+                    <div style="font-family: 'Consolas', monospace; font-size: 0.85em; color: var(--text-main); line-height: 1.8;">
+                        Accuracy  = (TP + TN) / (TP + TN + FP + FN) = ({{ report.confusion_matrix.TP }} + {{ report.confusion_matrix.TN }}) / {{ report.total_samples }} = <strong style="color: var(--neon-green);">{{ report.accuracy_pct }}</strong><br>
+                        Precision = TP / (TP + FP) = {{ report.confusion_matrix.TP }} / ({{ report.confusion_matrix.TP }} + {{ report.confusion_matrix.FP }}) = <strong style="color: var(--neon-blue);">{{ report.precision_pct }}</strong><br>
+                        Recall    = TP / (TP + FN) = {{ report.confusion_matrix.TP }} / ({{ report.confusion_matrix.TP }} + {{ report.confusion_matrix.FN }}) = <strong style="color: var(--neon-yellow);">{{ report.recall_pct }}</strong><br>
+                        F1-Score  = 2 × (P × R) / (P + R) = <strong style="color: var(--neon-red);">{{ report.f1_score_pct }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detail Per Email -->
+        <div class="card">
+            <div class="card-header" onclick="toggleCard(this)">
+                <span class="card-header-icon">📋</span>
+                <span class="card-header-title">Detail Hasil Per Email ({{ report.total_samples }} sampel)</span>
+                <span class="card-toggle">▾</span>
+            </div>
+            <div class="card-body collapsed">
+                <div class="table-responsive">
+                    <table>
+                        <tr>
+                            <th>ID</th>
+                            <th>Aktual</th>
+                            <th>Prediksi</th>
+                            <th>Skor</th>
+                            <th>Kategori</th>
+                        </tr>
+                        {% for r in results %}
+                        <tr>
+                            <td style="font-family: monospace; font-size: 0.85em;">{{ r.email_id }}</td>
+                            <td>
+                                {% if r.actual == 'PHISHING' %}
+                                    <span class="text-danger">{{ r.actual }}</span>
+                                {% else %}
+                                    <span class="text-success">{{ r.actual }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if r.predicted == 'PHISHING' %}
+                                    <span class="text-danger">{{ r.predicted }}</span>
+                                {% else %}
+                                    <span class="text-success">{{ r.predicted }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ r.score }}/100</td>
+                            <td>
+                                {% if r.category == 'TP' %}
+                                    <span class="text-success">✓ TP</span>
+                                {% elif r.category == 'TN' %}
+                                    <span class="text-success">✓ TN</span>
+                                {% elif r.category == 'FP' %}
+                                    <span class="text-danger">✗ FP</span>
+                                {% elif r.category == 'FN' %}
+                                    <span class="text-danger">✗ FN</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="center-btn" style="display: flex; gap: 10px;">
+            <a href="/" class="btn" style="flex: 1;">Analisis Email</a>
+            <a href="/evaluate" class="btn" style="flex: 1; background: var(--neon-green); color: var(--bg-main);">Jalankan Ulang Evaluasi</a>
+        </div>
+    </div>
+
+    <script>
+      function toggleCard(header) {
+        const body = header.nextElementSibling;
+        const toggleIcon = header.querySelector('.card-toggle');
+        body.classList.toggle('collapsed');
+        toggleIcon.style.transform = body.classList.contains('collapsed') ? "rotate(0deg)" : "rotate(180deg)";
+      }
+    </script>
+</body>
+</html>

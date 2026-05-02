@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Forensic Analyzer</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="loader-overlay" id="loader">
+        <div class="spinner"></div>
+        <div class="scanning-text">Generate Analisis...</div>
+    </div>
+
+    <div class="container">
+        <h1>Email Phishing Analyzer</h1>
+        <p class="subtitle"><em>Sistem Deteksi Phishing & Email Spoofing </em></p>
+
+        <div class="info-box">
+            <strong>Instruksi:</strong> Anda dapat mem-paste "Raw Email", "Pesan Asli", atau sekadar <b>Copy-Paste teks email</b> langsung dari aplikasi Anda.
+        </div>
+
+       <form action="/analyze" method="post" enctype="multipart/form-data" id="analyzeForm">
+            <div class="info-box">
+                <strong>Opsi 1:</strong> Paste isi teks email di kotak bawah. <br>
+                <strong>Opsi 2:</strong> Unggah file <b>.eml</b> atau <b>.pdf</b> langsung dari perangkat Anda.
+            </div>
+
+            <input type="file" name="email_file" accept=".eml,.pdf" class="file-input">
+
+            <textarea name="email_text" rows="10" placeholder="Atau paste teks pesan di sini..." maxlength="500000"></textarea>
+
+            <button type="submit" class="btn" id="submitBtn">Jalankan Analisis</button>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById('analyzeForm').addEventListener('submit', function() {
+            document.getElementById('loader').classList.add('active');
+        });
+    </script>
+</body>
+</html>
